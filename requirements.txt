@@ -1,0 +1,13 @@
+numpy
+pandas
+scipy
+scikit-learn
+lightgbm
+sentence-transformers
+ortools
+streamlit
+PyYAML
+matplotlib
+seaborn
+joblib
+pytest

@@ -1,0 +1,13 @@
+paths:
+  raw: data/raw
+  processed: data/processed
+  reports: reports
+
+snapshot_date: "2026-12-27"
+
+seed: 42
+unseen_fraction: 0.10
+
+usual_window: 10
+min_age_days: 7
+short_max_seconds: 180
