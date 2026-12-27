@@ -11,3 +11,6 @@ matplotlib
 seaborn
 joblib
 pytest
+lightgbm
+scikit-learn
+joblib
