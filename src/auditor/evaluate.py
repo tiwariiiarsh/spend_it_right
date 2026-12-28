@@ -38,7 +38,9 @@ def main():
     reference = {n: np.sort([r[n] for r in real]) for n in NAMES}
 
     rows = []
-    for seed in (range(1000, 1020) if final else range(20)):
+    check = "--check" in sys.argv          # fresh draws, never used for tuning
+    seeds = range(1000, 1020) if final else range(100, 120) if check else range(20)
+    for seed in seeds:
         draw, labels = make_draw(histories, topic, seed)
         ours, base = {}, {}
         for c, h in draw.items():
@@ -51,12 +53,12 @@ def main():
                          **{k: hit.count(k) for k in ("spike", "gap", "swap")}})
 
     table = pd.DataFrame(rows).groupby("method").mean()
-    result = (f"# Campaign Auditor ({'final' if final else 'development'} draws, average of 20)\n\n"
+    result = (f"# Campaign Auditor ({'final' if final else 'check' if check else 'development'} draws, average of 20)\n\n"
               "| Method | Total of 10 | Spike of 3 | Gap of 3 | Swap of 4 |\n"
               "| --- | --- | --- | --- | --- |\n")
     for name, r in table.iterrows():
         result += f"| {name} | {r.total:.2f} | {r.spike:.2f} | {r.gap:.2f} | {r.swap:.2f} |\n"
-    Path(f"reports/auditor_{'final' if final else 'dev'}.md").write_text(result, encoding="utf-8")
+    Path(f"reports/auditor_{'final' if final else 'check' if check else 'dev'}.md").write_text(result, encoding="utf-8")
     print(result)
 
 

@@ -11,20 +11,26 @@ def fit_vectorizer(titles):
 
 
 def spike_score(h):
-    """Largest rise of a two-week window over the 60 days around it."""
+    """A two-week window where views rise while likes per view fall, compared
+    with the 60 days around it."""
     day = h.published_at.to_numpy().astype("datetime64[s]").astype(float) / 86400
-    value = np.log1p(h.views.to_numpy(float))
+    views = h.views.to_numpy(float)
+    value = np.log1p(views)
+    rate = np.log((h.likes.to_numpy(float) + 1) / (views + 1))
     short = h.is_short.to_numpy()
     for kind in (0, 1):                       # compare like with like
-        if (short == kind).any():
-            value[short == kind] -= np.median(value[short == kind])
+        same = short == kind
+        if same.any():
+            value[same] -= np.median(value[same])
+            rate[same] -= np.median(rate[same])
     best = 0.0
     for start in day:
         inside = (day >= start) & (day < start + 14)
         around = (day >= start - 60) & (day < start + 74) & ~inside
         if inside.sum() >= 2 and around.sum() >= 5:
             rise = np.quantile(value[inside], 0.25) - np.median(value[around])
-            best = max(best, rise * np.sqrt(min(inside.sum(), 8)))
+            drop = np.median(rate[around]) - np.quantile(rate[inside], 0.75)
+            best = max(best, min(rise, drop) * np.sqrt(min(inside.sum(), 8)))
     return best
 
 

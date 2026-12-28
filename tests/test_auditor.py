@@ -11,7 +11,7 @@ from inject import delete_third, spike     # noqa: E402
 
 def history():
     return pd.DataFrame({"published_at": pd.date_range("2026-01-01", periods=60, freq="5D"),
-                         "views": 100, "is_short": 0})
+                         "views": 100, "likes": 5, "is_short": 0})
 
 
 def test_planted_spike_is_seen():
