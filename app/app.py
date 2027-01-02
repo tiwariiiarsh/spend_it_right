@@ -58,5 +58,5 @@ with tabs[2]:
     st.dataframe(planner.decisions, hide_index=True)
 with tabs[3]:
     st.text(planner.risk_example())
-st.caption(f"Plan time {planner.seconds:.2f} s. LLM calls {USAGE['calls']}, "
+st.caption(f"First plan {planner.total_seconds:.0f} s, last update {planner.seconds:.2f} s. LLM calls {USAGE['calls']}, "
            f"tokens {USAGE['tokens']}, cost ₹{llm_cost():.2f}")

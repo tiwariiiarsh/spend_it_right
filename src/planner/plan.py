@@ -92,6 +92,8 @@ def candidates(posts, creators, day, saved, use_intel=True, use_trend=True, ids=
     table = table.join(creators[["channel_title", "subscriber_count", "price_per_post"]])
     table = table.join(audit[["suspicion", "reason"]])
     table["trust"] = trust_of(table.suspicion)
+    old = past[past.published_at <= day - pd.Timedelta(days=7)]
+    table["recent_median"] = old.groupby("channel_id").views.apply(lambda v: v.tail(10).median())
     table["reason"] = table.reason.fillna("too little history to check")
     return table
 
@@ -138,13 +140,17 @@ def optimise(table, budget, risk=None, use_auditor=True, use_trend=True, limits=
 
 
 def describe(table, posts_bought, use_auditor=True):
-    plan = table.assign(posts=posts_bought)
+    value = table.expected * table.chance.str[0] / table.price_per_post
+    plan = table.assign(posts=posts_bought, value_rank=value.rank(ascending=False).astype(int))
     plan = plan[plan.posts > 0].copy()
     plan["amount"] = plan.posts * plan.price_per_post
     for name in ("low", "expected", "high"):
         plan[f"{name}_per_post"] = plan[name].round().astype(int)
     plan["chance_all_published"] = [r.chance[r.posts - 1] for r in plan.itertuples()]
-    cols = ["channel_title", "posts", "amount", "low_per_post", "expected_per_post",
+    plan["why_chosen"] = [f"number {r.value_rank} of {len(table)} on likely views per rupee; "
+                          f"auditor trust {r.trust}" for r in plan.itertuples()]
+    plan["recent_median"] = plan.recent_median.round()
+    cols = ["why_chosen", "recent_median", "channel_title", "posts", "amount", "low_per_post", "expected_per_post",
             "high_per_post", "chance_all_published", "trust", "reason", "trend_share"]
     return plan[cols].sort_values("amount", ascending=False).round(2)
 

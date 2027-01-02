@@ -1,12 +1,9 @@
-# Environment variables and secrets
-.env
-.env.*
-!.env.example
-
-# Python
+/data/
+/models/
 .venv/
 __pycache__/
-*.pyc
-
-# Jupyter
-.ipynb_checkpoints/
+.pytest_cache/
+.env
+reports/*.jsonl
+reports/llm_answers*.csv
+reports/llm_cache.json

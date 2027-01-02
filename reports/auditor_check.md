@@ -2,5 +2,5 @@
 
 | Method | Total of 10 | Spike of 3 | Gap of 3 | Swap of 4 |
 | --- | --- | --- | --- | --- |
-| Largest jump | 2.30 | 0.90 | 0.40 | 1.00 |
-| Our auditor | 6.95 | 0.90 | 2.90 | 3.15 |
+| Largest jump | 2.15 | 0.60 | 0.55 | 1.00 |
+| Our auditor | 6.70 | 1.00 | 2.80 | 2.90 |

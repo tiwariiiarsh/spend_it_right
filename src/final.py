@@ -55,6 +55,8 @@ def intel_test(posts, saved):
         p = predict(a["models"], x, a["cols"])
         low, high, y = p[:, 0] - a["margin"], p[:, 2] + a["margin"], x.y.to_numpy()
         fmt = x.same_format.fillna(0).to_numpy()
+        if unseen:      # chosen by cross-validation on held-out SEEN creators
+            p[:, 1] = (p[:, 1] + fmt) / 2
         gain = bootstrap_gain(y, 0.0, p[:, 1], x.channel_id)
         out.append({"group": name, "posts": len(x), "usual_error": mae(y, 0), "model_error": mae(y, p[:, 1]),
                     "same_format_error": mae(y, fmt), "gain_low": gain[1], "gain_high": gain[2],
@@ -79,18 +81,22 @@ def llm_test(preds, creator_of):
     for r in rows:
         answer = ask_llm("You predict YouTube views. Reply with one integer only.", r["prompt"])
         m = re.search(r"\d[\d,]*", answer or "")
-        digits = m.group().replace(",", "") if m else ""
-        if digits and r["video_id"] in preds:
-            y = np.log((int(digits) + 1) / (r["usual"] + 1))
+        if m and r["video_id"] in preds:
+            y = np.log((int(m.group().replace(",", "")) + 1) / (r["usual"] + 1))
             scored.append({**r, "answer": answer, "llm_y": y, "model_y": preds[r["video_id"]]})
     pd.DataFrame(scored).to_csv(f"reports/llm_answers_{TAG}.csv", index=False)
     if not scored:
         return "LLM baseline failed: no usable answers."
     s = pd.DataFrame(scored)
-    gain = bootstrap_gain(s.actual_y, s.llm_y.to_numpy(), s.model_y.to_numpy(),
-                          s.video_id.map(creator_of))
-    return (f"LLM baseline on {len(s)} posts: LLM error {mae(s.actual_y, s.llm_y):.3f}, our model "
-            f"{mae(s.actual_y, s.model_y):.3f}; gain 95% interval {gain[1]:.3f} to {gain[2]:.3f}")
+    lines = [f"LLM baseline: {len(s)} of {len(rows)} posts answered"
+             + ("" if len(s) == len(rows) else " (INCOMPLETE: run again, answers are cached)")]
+    for label, part in [("seen", s[s.unseen == 0]), ("unseen", s[s.unseen == 1])]:
+        if len(part):
+            g = bootstrap_gain(part.actual_y, part.llm_y.to_numpy(), part.model_y.to_numpy(),
+                               part.video_id.map(creator_of))
+            lines.append(f"  {label}: LLM error {mae(part.actual_y, part.llm_y):.3f}, our model "
+                         f"{mae(part.actual_y, part.model_y):.3f}, gain interval {g[1]:.3f} to {g[2]:.3f}")
+    return "\n".join(lines)
 
 
 def altered(posts, eligible, day, seed=7):
@@ -153,7 +159,7 @@ def main():
     intel.to_csv(f"reports/{TAG}_intel.csv", index=False)
     note = llm_test(preds, dict(zip(posts.video_id, posts.channel_id)))
     print(note)
-    plans = plan_test(posts, creators, saved)
+    plans = plan_test(posts if FINAL else posts[posts.is_unseen == 0], creators, saved)
     plans.to_csv(f"reports/{TAG}_plans.csv")
     print((plans / 1e6).round(2).to_string(), "\n(views in millions)")
     print(f"LLM calls {USAGE['calls']}, tokens {USAGE['tokens']}")

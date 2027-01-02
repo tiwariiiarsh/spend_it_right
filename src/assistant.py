@@ -3,11 +3,13 @@
 Set LLM_BASE_URL, LLM_MODEL and (if needed) LLM_API_KEY to any OpenAI-compatible
 service. Without them, simple rules are used and every answer says so.
 """
+import hashlib
 import json
 import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -30,10 +32,19 @@ def llm_ready():
     return bool(os.getenv("LLM_BASE_URL") and os.getenv("LLM_MODEL"))
 
 
+CACHE = Path("reports/llm_cache.json")
+
+
 def ask_llm(system, user):
-    """Return the model's text, or None if no model is set or the call fails."""
+    """Model's text or None. Waits on rate limits and caches every answer."""
     if not llm_ready():
         return None
+    key = hashlib.sha256(json.dumps([os.environ["LLM_MODEL"], system, user]).encode()).hexdigest()
+    cache = json.loads(CACHE.read_text()) if CACHE.exists() else {}
+    if key in cache:
+        USAGE["calls"] += 1
+        USAGE["tokens"] += cache[key]["tokens"]
+        return cache[key]["text"]
     body = {"model": os.environ["LLM_MODEL"], "temperature": 0,
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": user}]}
@@ -41,15 +52,26 @@ def ask_llm(system, user):
         os.environ["LLM_BASE_URL"].rstrip("/") + "/chat/completions", json.dumps(body).encode(),
         {"Content-Type": "application/json",
          "Authorization": f"Bearer {os.getenv('LLM_API_KEY', 'none')}"})
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            data = json.load(response)
-        USAGE["calls"] += 1
-        USAGE["tokens"] += data.get("usage", {}).get("total_tokens", 0)
-        return data["choices"][0]["message"]["content"]
-    except Exception as error:                        # the app must keep working
-        print("LLM call failed:", error)
-        return None
+    for attempt in range(4):
+        try:
+            time.sleep(float(os.getenv("LLM_MIN_SECONDS", "0")))     # stay under the limit
+            with urllib.request.urlopen(request, timeout=60) as response:
+                data = json.load(response)
+            text = data["choices"][0]["message"]["content"]
+            tokens = data.get("usage", {}).get("total_tokens", 0)
+            USAGE["calls"] += 1
+            USAGE["tokens"] += tokens
+            cache[key] = {"text": text, "tokens": tokens}
+            CACHE.write_text(json.dumps(cache))
+            return text
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 503) or attempt == 3:
+                print("LLM call failed:", error)
+                return None
+            time.sleep(20 * (attempt + 1))
+        except Exception as error:                    # the app must keep working
+            print("LLM call failed:", error)
+            return None
 
 
 def as_json(text):
@@ -65,12 +87,11 @@ def numbers(text):
 
 
 def safe_reply(question, facts):
-    """Let the LLM phrase the facts; reject it if it introduces a new number."""
-    reply = ask_llm("Answer the brand manager in simple words using ONLY the facts given. "
-                    "Copy numbers exactly. Do not calculate or add numbers.",
-                    f"Facts:\n{facts}\n\nQuestion: {question}")
-    if reply and numbers(reply) <= numbers(facts + " " + question):
-        return reply
+    """Facts always reach the manager in full; the LLM only adds a short opening."""
+    intro = ask_llm("Write ONE short sentence that answers the brand manager, using only the "
+                    "facts. Do not write any digits.", f"Facts: {facts} Question: {question}")
+    if intro and not numbers(intro):
+        return intro.strip() + chr(10) * 2 + facts
     return facts
 
 
@@ -80,6 +101,11 @@ def rupees(text):
         return int(float(found.group(1)) * (1000 if found.group(2).lower() == "k" else 100_000))
     found = re.search(r"(?:₹|rs\.?|inr|budget\D{0,12})\s*([\d,]{5,})", text, re.I)
     return int(found.group(1).replace(",", "")) if found else None
+
+
+TOPICS = {"gaming": r"gam(?:e|ing)|bgmi|free ?fire|minecraft|valorant|gta|roblox",
+          "tech reviews": r"review|unboxing|smartphone|laptop|headphone|headset|earbud",
+          "mobiles": r"smartphone|iphone|mobile|android", "audio": r"headphone|headset|earbud|speaker"}
 
 
 AVOID = {"adult": r"18\+|nsfw|\bsex|porn|adult", "violent": r"gore|gory|brutal|kill|murder",
@@ -120,6 +146,16 @@ def read_brief(text, current, names=()):
         words, new["exclude_shooters"] = set(), False
         drop = {n for n in drop if n.lower() not in low}
     new["avoid"], new["exclude_creators"] = sorted(words), sorted(drop)
+    goal = re.search(r"goal\s*[:\-]\s*([^.\n]+)|\b(launch awareness|repeat purchase|first-time buyers)\b", text, re.I)
+    if goal:
+        new["goal"] = (goal.group(1) or goal.group(2)).strip()
+    focus = re.search(r"(?:focus on|only|topics?\s*[:\-])\s*([^.\n]+)", low)
+    if focus:
+        wanted = [t for t in TOPICS if t.split()[0][:4] in focus.group(1)]
+        if wanted:
+            new["topics"] = wanted
+    if re.search(r"any topic|all topics", low):
+        new["topics"] = []
     if re.search(r"sunscreen|snack|protein|skincare|beauty|fitness|cooking", low):
         new["warning"] = "This data covers gaming and technology creators only."
     return new
@@ -127,6 +163,7 @@ def read_brief(text, current, names=()):
 
 class Planner:
     def __init__(self, date="2026-10-02"):
+        began = time.time()
         self.date = pd.Timestamp(date)
         self.posts, self.creators = load()
         saved = joblib.load("models/intel.joblib")
@@ -139,6 +176,7 @@ class Planner:
         self.decisions = []
         self.settle()
         self.make()
+        self.total_seconds = time.time() - began    # agents, LLM and optimiser
 
     def settle(self):
         """Conflict: the planner wants a creator that the auditor doubts."""
@@ -154,7 +192,9 @@ class Planner:
                 "Three agents disagree about a creator. Reply JSON only: "
                 "{\"action\": \"keep\"|\"limit\"|\"exclude\", \"why\": one sentence without numbers}. "
                 "keep = up to 3 posts, limit = 1 post.", facts)) or {}
-            action = answer.get("action") if answer.get("action") in ("keep", "limit", "exclude") else rule
+            strict = ["keep", "limit", "exclude"]
+            said = answer.get("action") if answer.get("action") in strict else rule
+            action = max(said, rule, key=strict.index)     # never looser than the auditor
             self.base.loc[channel, "trust"] = {"keep": "high", "limit": "medium", "exclude": "low"}[action]
             self.decisions.append({
                 "creator": row.channel_title, "auditor": f"{row.trust}: {row.reason}",
@@ -172,6 +212,10 @@ class Planner:
             hit = past.title.fillna("").str.contains(AVOID.get(word, re.escape(word)), case=False)
             share = hit.groupby(past.channel_id).mean()
             table = table[share.reindex(table.index).fillna(0) <= 0.05]
+        if self.settings.get("topics"):
+            pattern = "|".join(TOPICS[t] for t in self.settings["topics"])
+            share = past.title.fillna("").str.contains(pattern, case=False).groupby(past.channel_id).mean()
+            table = table[share.reindex(table.index).fillna(0) >= 0.2]
         if self.settings["exclude_creators"]:
             names = [n.lower() for n in self.settings["exclude_creators"]]
             table = table[~table.channel_title.str.lower().isin(names)]
@@ -216,6 +260,8 @@ class Planner:
         reason = (f"auditor trust is {r.trust} ({r.reason})" if r.trust != "high"
                   else "the optimiser compared expected views, risk and price under the limits")
         return (f"{title} {status}; {reason}. Price per post Rs {int(r.price_per_post):,}. "
+                f"Median of recent posts {r.recent_median:,.0f} views. "
+                f"Chance of publishing at least one post in 28 days {r.chance[0]:.0%}. "
                 f"Expected views per post {r.expected:,.0f} (low {r.low:,.0f}, high {r.high:,.0f}).")
 
     def limits(self):
@@ -258,16 +304,32 @@ class Planner:
             for label, r in (("Safer", safe), ("Riskier", risky)))
 
     def what_would_change(self):
-        """Remove the biggest pick and see who replaces it."""
+        """Re-solve with one thing changed at a time and report the difference."""
         if self.plan.empty:
             return "No plan."
+        table, budget = self.allowed(), self.settings["budget"]
+        now = set(self.plan.channel_title)
+
+        def diff(label, t, money):
+            try:
+                other = describe(t, optimise(t, money, limits=self.limits()))
+            except ValueError:
+                return f"{label}: no plan satisfies the limits."
+            new = set(other.channel_title)
+            return (f"{label}: adds {', '.join(sorted(new - now)) or 'nobody'}; "
+                    f"drops {', '.join(sorted(now - new)) or 'nobody'}.")
+
         top = self.plan.channel_title.iloc[0]
-        table = self.allowed()
-        other = describe(table[table.channel_title != top],
-                         optimise(table[table.channel_title != top], self.settings["budget"], limits=self.limits()))
-        added = sorted(set(other.channel_title) - set(self.plan.channel_title))
-        return (f"If {top} is unavailable, the plan adds: {', '.join(added) or 'more posts from the others'}. "
-                "A new unusual pattern, a longer silence or a budget change would also alter it.")
+        lines = [diff(f"If {top} is unavailable", table[table.channel_title != top], budget)]
+        for share in (0.6, 1.5):
+            money = int(budget * share)
+            lines.append(diff(f"If the budget is Rs {money:,}", table, money))
+        doubted = table[(table.channel_title.isin(now)) & (table.trust == "high")]
+        if len(doubted):
+            name = doubted.channel_title.iloc[0]
+            lines.append(diff(f"If the auditor started to doubt {name}",
+                              table[table.channel_title != name], budget))
+        return "\n".join(lines)
 
     def chat(self, message):
         low = message.lower()
@@ -286,6 +348,8 @@ class Planner:
         if new == self.settings:
             return warning or "I did not change anything. Try 'cut budget to 6 lakh' or 'remove <creator>'."
         old, before = self.settings, set(self.plan.channel_title)
+        total_before = int((self.plan.posts * self.plan.expected_per_post).sum())
+        started = time.time()
         self.settings = new
         try:
             self.make()
@@ -293,5 +357,9 @@ class Planner:
             self.settings = old
             return f"{error} Your previous plan is unchanged."
         after = set(self.plan.channel_title)
+        total_after = int((self.plan.posts * self.plan.expected_per_post).sum())
+        self.seconds = time.time() - started
+        warning += (f"\nSum of expected views: {total_before:,} before, {total_after:,} now."
+                    + (f" Goal: {new['goal']}." if new.get("goal") else ""))
         return (f"{warning}\nAdded: {', '.join(sorted(after - before)) or 'none'}. "
                 f"Removed: {', '.join(sorted(before - after)) or 'none'}.\n{self.summary()}")

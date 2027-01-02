@@ -1,13 +1,10 @@
-channel_id,channel_title,posts,amount,low_per_post,expected_per_post,high_per_post,chance_all_published,trust,reason,trend_share
-UCC6m93pM38DgaKW7ht_JmHA,Dattrax,1,120000,142218,656486,1490192,0.88,high,no unusual pattern,0.0
-UCIrnBx2VlSd4gS9z2KMUalg,Gaming Generation,1,120000,56177,598701,1532106,0.88,high,no unusual pattern,0.0
-UCrom0EBdPndCyc7al_cXj3Q,Kimmy,3,120000,11180,236449,667861,0.75,high,no unusual pattern,0.12
-UCWXHukEkLPo6O1iS4KfleWA,DiamondLobby Reviews,2,80000,14158,197977,547581,0.88,high,no unusual pattern,0.0
-UCTUo9c6xjN5N8EphEXo97wQ,Tech 6t7,1,40000,10020,413845,1152098,0.88,medium,views jumped without matching likes,0.0
-UCJcMPRNRB-WIW6_hSpacI4w,Tech NKX,3,36000,4900,77768,220734,0.88,high,no unusual pattern,0.0
-UCNofmMeLlEezbE5esd4wwFw,NOBBY BGMI,3,36000,10920,61321,157323,0.88,high,no unusual pattern,0.0
-UCJ6vYqWUPygHCJ9JRw6EClQ,Rounder's Tech,1,12000,4711,56094,152539,0.88,high,no unusual pattern,0.06
-UCJXjRg3MvrIAXvSYuxlMtVw,Karimus,1,12000,3666,84976,248474,0.88,medium,views jumped without matching likes,0.0
-UCSx6xDbLm9iuqwURmWIAZmg,Techy Prakash ,1,12000,10797,120190,321561,0.75,medium,long silence in posting,0.18
-UCZpSPpNqBJBhGMrCCjbhOrg,vgit,1,5000,1776,120355,372703,0.88,medium,views jumped without matching likes,0.0
-UCp9KJYg0viO_zUnjaIVpi0A,Ghost,1,5000,5441,21466,44525,0.88,high,no unusual pattern,0.0
+channel_id,why_chosen,recent_median,channel_title,posts,amount,low_per_post,expected_per_post,high_per_post,chance_all_published,trust,reason,trend_share
+UCEPL07qzVsOcHd3sMUws65g,number 7 of 86 on likely views per rupee; auditor trust medium,1639532.0,Trakin Tech,1,300000,176060,1676819,4201685,0.88,medium,long silence in posting,0.12
+UCLGHEUaREx_FtNrqfJ8gXIA,number 1 of 86 on likely views per rupee; auditor trust medium,21681502.0,Box Of Vengeance,1,300000,3371280,30109080,68191705,0.88,medium,recent titles differ from earlier ones,0.67
+UC3SH7eQuYBUL4FhV2YOVV2w,number 10 of 86 on likely views per rupee; auditor trust high,322782.0,BISWAS GAMER,2,240000,33004,470312,1276553,0.88,high,no unusual pattern,0.1
+UCkw46A2oCt_9fX2JRcTMcqg,number 13 of 86 on likely views per rupee; auditor trust high,61807.0,RetroManiation by Alex Mikheev,2,80000,9740,138523,388149,0.88,high,no unusual pattern,0.0
+UCJcMPRNRB-WIW6_hSpacI4w,number 6 of 86 on likely views per rupee; auditor trust high,38326.0,Tech NKX,3,36000,4900,77768,220734,0.88,high,no unusual pattern,0.0
+UClgpSJyI1mfuRtJMjimgZiw,number 20 of 86 on likely views per rupee; auditor trust high,4444.0,Marty Explains Tech,3,15000,1723,15247,41589,0.88,high,no unusual pattern,0.55
+UCUuOHLKExm_ONX2Q24x8WHg,number 9 of 86 on likely views per rupee; auditor trust medium,23854.0,Divine Computers Varanasi,1,12000,1242,56228,163083,0.88,medium,recent titles differ from earlier ones,0.05
+UCaFLl5KKTfjMpikKaQT9bTg,number 14 of 86 on likely views per rupee; auditor trust high,23220.0,HARSH GAMING,1,12000,5273,40861,105963,0.88,high,no unusual pattern,0.0
+UCZpSPpNqBJBhGMrCCjbhOrg,number 2 of 86 on likely views per rupee; auditor trust medium,40796.0,vgit,1,5000,1776,120355,372703,0.88,medium,views jumped without matching likes,0.0

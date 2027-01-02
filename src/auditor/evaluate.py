@@ -29,6 +29,8 @@ def load(final):
 def main():
     final = "--final" in sys.argv
     posts = load(final)
+    if not final:
+        posts = posts[posts.is_unseen == 0]  # the agent is built without unseen creators
     start, end = posts.published_at.min(), posts.published_at.max()
     histories = {c: h for c, h in posts.groupby("channel_id")}
     topic = topics(posts)

@@ -1,8 +1,9 @@
 creator,auditor,planner_wanted_posts,decision,why,decided_by
-Karimus,medium: views jumped without matching likes,2,limit,Medium auditor trust and suspicious engagement metrics warrant caution with this creator.,LLM
-Box Of Vengeance,medium: recent titles differ from earlier ones,1,limit,Mixed auditor trust and inconsistent title styles warrant a conservative single post allocation.,LLM
-Techy Prakash ,low: long silence in posting,3,limit,Low auditor trust due to long posting silence warrants caution despite high potential viewership.,LLM
-Tech 6t7,low: views jumped without matching likes,3,limit,Auditor trust is low despite high expected views and no rising topics.,LLM
-vgit,medium: views jumped without matching likes,3,limit,Disagreement among agents combined with mediocre engagement and zero trending topic alignment warrants caution.,LLM
-TGV SAIF,low: views jumped without matching likes,3,exclude,Auditor trust is low due to mismatched engagement and zero presence in rising topics.,LLM
-Zx 09,low: views jumped without matching likes,3,exclude,Suspicious view metrics coupled with zero engagement on rising topics indicate potential bot activity.,LLM
+Karimus,medium: views jumped without matching likes,2,limit,Medium auditor trust and zero rising topics suggest artificial engagement inflation.,LLM
+Box Of Vengeance,medium: recent titles differ from earlier ones,1,limit,Mixed auditor trust and inconsistent recent titles warrant caution despite high expected views.,LLM
+Techy Prakash ,low: long silence in posting,3,exclude,Low trust and poor alignment with rising topics warrant reducing visibility to a single post.,LLM
+Tech 6t7,low: views jumped without matching likes,3,exclude,Suspicious view metrics coupled with zero engagement on rising topics warrant caution.,LLM
+vgit,medium: views jumped without matching likes,3,limit,The auditor trust is medium due to a discrepancy between views and likes despite high variance.,LLM
+Technical Sam,low: recent titles differ from earlier ones,1,exclude,Auditor trust is low and recent output lacks rising topics despite unpredictable view counts.,LLM
+TGV SAIF,low: views jumped without matching likes,3,exclude,Suspicious view metrics coupled with low engagement and lack of trend alignment indicate artificial inflation.,LLM
+Zx 09,low: views jumped without matching likes,3,exclude,The auditor trust is low and the share of recent posts on rising topics is zero.,LLM

@@ -10,6 +10,7 @@ from backtest import BUDGET, earned
 
 posts, creators = plan.load()
 saved = joblib.load("models/intel.joblib")
+posts = posts[posts.is_unseen == 0]          # settings are never chosen on unseen creators
 start = posts[posts.split == "tune"].published_at.min().normalize() - pd.Timedelta(weeks=8)
 days = pd.date_range(start, periods=5, freq="7D")
 tables = [(d, plan.candidates(posts, creators, d, saved)) for d in days]
