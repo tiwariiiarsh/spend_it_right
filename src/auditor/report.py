@@ -19,10 +19,12 @@ WHY = {"spike": "views jumped without matching likes",
 
 def findings(posts, plan_date):
     past = posts[posts.published_at < plan_date]
-    vec = fit_vectorizer(past.title.fillna(""))
+    cutoff = plan_date - pd.Timedelta(days=7)
+    mature = past[past.published_at <= cutoff]
+    vec = fit_vectorizer(mature.title.fillna(""))
     start = past.published_at.min()
-    found = {c: scores(h, vec, start, plan_date)
-             for c, h in past.groupby("channel_id") if len(h) >= 20}
+    found = {c: scores(h, vec, start, cutoff)
+             for c, h in mature.groupby("channel_id") if len(h) >= 20}
     reference = {n: np.sort([f[n] for f in found.values()]) for n in NAMES}
     fit = brief_fit(past, plan_date)
 

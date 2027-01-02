@@ -4,8 +4,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from prepare import add_usual, pick_unseen, split_dates, to_seconds
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from prepare import add_usual, pick_unseen, split_dates, to_seconds  # noqa: E402
 
 
 def test_duration():
@@ -27,7 +28,7 @@ def test_usual_ignores_posts_younger_than_7_days():
     posts = pd.DataFrame({"channel_id": "a", "video_id": [f"v{i:02d}" for i in range(12)],
                           "published_at": dates, "views": [100] * 10 + [10**6, 5]})
     out = add_usual(posts, window=10, min_age_days=7)
-    assert out["usual"].iloc[-1] == 100
+    assert out["usual"].iloc[-1] == 100  # the 2-day-old hit is not used
     assert np.isnan(out["usual"].iloc[5])
 
 

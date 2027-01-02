@@ -75,11 +75,13 @@ def rows_at(long, posts, topics, day, with_target):
     return x.assign(day=day).rename_axis("topic").reset_index()
 
 
-def forecast(long, posts, topics, day):
+def forecast(long, posts, topics, day, fit_on=None):
+    """`long` and `posts` must hold creators used in training only for fitting."""
     """Train only on weeks whose four-week outcome had ended before `day`."""
     first = posts.published_at.min() + 16 * WEEK
     origins = pd.date_range(end=day - 4 * WEEK, start=first, freq="7D")
-    train = pd.concat([rows_at(long, posts, topics, d, True) for d in origins])
+    a, b = fit_on or (long, posts)
+    train = pd.concat([rows_at(a, b, topics, d, True) for d in origins])
     model = lgb.train(dict(objective="huber", learning_rate=0.02, num_leaves=15,
                            min_data_in_leaf=100, lambda_l2=5.0, seed=42,
                            deterministic=True, force_row_wise=True, verbose=-1),
@@ -105,15 +107,17 @@ def main():
         posts = posts[(posts.is_unseen == 0) & posts.split.isin(["train", "tune"])]
     posts["published_at"] = pd.to_datetime(posts.published_at, utc=True).dt.tz_localize(None)
 
-    topics = topic_table(posts)
+    seen = posts[posts.is_unseen == 0]
+    topics = topic_table(seen)
     long = explode(posts, topics)
+    seen_long = explode(seen, topics)
     # development: the last 12 weekly dates whose outcome ends before the test
     days = (pd.date_range(TEST_START, periods=5, freq="7D") if final
             else pd.date_range(end=TEST_START - 4 * WEEK, periods=12, freq="7D"))
 
     rows = []
     for day in days:
-        pred = forecast(long, posts, topics, day).set_index("topic")
+        pred = forecast(long, posts, topics, day, (seen_long, seen)).set_index("topic")
         truth = rows_at(long, posts, topics, day, True).set_index("topic").growth
         pred = pred.loc[truth.index]
         rows.append({"day": day.date(), "model": hits(pred.predicted_growth, truth),
@@ -130,7 +134,7 @@ def main():
     name = "final" if final else "dev"
     Path(f"reports/trend_{name}.md").write_text(result, encoding="utf-8")
     table.to_csv(f"reports/trend_{name}_by_date.csv", index=False)
-    top = forecast(long, posts, topics, days[0] if final else TEST_START)
+    top = forecast(long, posts, topics, days[0] if final else TEST_START, (seen_long, seen))
     top[["topic", "last4", "predicted_growth"]].head(20).to_csv("reports/trend_top.csv", index=False)
     print(result)
     print(table.to_string(index=False))

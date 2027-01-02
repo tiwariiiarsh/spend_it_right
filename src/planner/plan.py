@@ -3,6 +3,7 @@ Run: python src/planner/plan.py --budget 1000000 --date 2026-10-02
 Needs models/intel.joblib (python src/intel/train.py).
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -13,13 +14,22 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 
 SRC = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(SRC / d) for d in ("intel", "auditor", "trend")] + [str(SRC)]
-from features import build                                  # noqa: E402
+from features import plan_frame                                  # noqa: E402
 from report import findings                                 # noqa: E402
 from scout import explode, forecast, terms, topic_table     # noqa: E402
 
 RISK = 0.2          # penalty on (expected - low); tune on development dates
 TREND_BONUS = 0.1   # largest boost for a creator posting on rising topics
 WINDOW = pd.Timedelta(days=28)
+TUNED = {"risk": RISK, "trend": TREND_BONUS, "low": 0.95, "medium": 0.85}
+if Path("reports/tuned.json").exists():
+    TUNED.update(json.loads(Path("reports/tuned.json").read_text()))
+LIMITS = {"min_creators": 4, "max_big": 2, "max_posts": 3, "max_share": 0.35}
+
+
+def trust_of(suspicion):
+    return np.select([suspicion.isna() | (suspicion >= TUNED["low"]), suspicion >= TUNED["medium"]],
+                     ["low", "medium"], "high")
 
 
 def load():
@@ -38,14 +48,7 @@ def publish_chance(times, day):
 
 def predictions(past, day, saved):
     """Model B's low, middle and high views for each creator's next post."""
-    dummy = past.groupby("channel_id").tail(1).copy()
-    usual = past[past.published_at <= day - pd.Timedelta(days=7)].groupby("channel_id").views
-    dummy["usual"] = dummy.channel_id.map(usual.apply(lambda v: v.tail(10).median()))
-    dummy["published_at"], dummy["video_id"], dummy["y"] = day, "~next", 0.0
-    dummy["scorable"] = 1
-    history = past.assign(scorable=0)
-    both = pd.concat([history, dummy.dropna(subset=["usual"])], ignore_index=True)
-    x = build(both).set_index("channel_id")
+    x = plan_frame(past, day)
 
     b = saved["B"]
     q = np.column_stack([b["models"][a].predict(x[b["cols"]]) for a in (0.1, 0.5, 0.9)])
@@ -57,13 +60,14 @@ def predictions(past, day, saved):
     return pd.DataFrame(views, index=x.index, columns=["low", "mid", "high"])
 
 
-def candidates(posts, creators, day, saved, use_intel=True, use_trend=True):
+def candidates(posts, creators, day, saved, use_intel=True, use_trend=True, ids=None):
     """Creators who fit the brief and posted 3+ times in the last 28 days."""
     past = posts[posts.published_at < day]
     audit = findings(past, day).set_index("channel_id")
     recent = past[past.published_at >= day - WINDOW]
     active = recent.groupby("channel_id").size()
-    ids = [c for c in audit.index if audit.fits[c] and active.get(c, 0) >= 3]
+    if ids is None:                        # one fixed eligibility rule
+        ids = [c for c in audit.index if audit.fits[c] and active.get(c, 0) >= 3]
 
     table = predictions(past, day, saved)
     table = table.loc[table.index.intersection(ids)]
@@ -86,19 +90,25 @@ def candidates(posts, creators, day, saved, use_intel=True, use_trend=True):
               if c in table.index}
     table["chance"] = pd.Series(chance)
     table = table.join(creators[["channel_title", "subscriber_count", "price_per_post"]])
-    return table.join(audit[["trust", "reason"]])
+    table = table.join(audit[["suspicion", "reason"]])
+    table["trust"] = trust_of(table.suspicion)
+    table["reason"] = table.reason.fillna("too little history to check")
+    return table
 
 
-def optimise(table, budget, risk=RISK, use_auditor=True, use_trend=True):
+def optimise(table, budget, risk=None, use_auditor=True, use_trend=True, limits=None, bonus=None):
+    lim = {**LIMITS, **(limits or {})}
+    risk = TUNED["risk"] if risk is None else risk
+    bonus = TUNED["trend"] if bonus is None else bonus
     """Integer programme: one 0/1 variable per creator and post number."""
     value, cost, owner, number = [], [], [], []
     for i, r in enumerate(table.itertuples()):
-        cap = 3
+        cap = lim["max_posts"]
         if use_auditor:
-            cap = {"high": 3, "medium": 1, "low": 0}[r.trust]
+            cap = {"high": cap, "medium": 1, "low": 0}[r.trust]
         for k in range(cap):
             worth = r.expected - risk * (r.expected - r.low)
-            boost = 1 + TREND_BONUS * r.trend_share if use_trend else 1
+            boost = 1 + bonus * r.trend_share if use_trend else 1
             value.append(r.chance[k] * worth * boost)
             cost.append(r.price_per_post)
             owner.append(i)
@@ -108,13 +118,13 @@ def optimise(table, budget, risk=RISK, use_auditor=True, use_trend=True):
 
     first = (number == 0).astype(float)
     big = first * (table.subscriber_count.to_numpy()[owner] >= 1_000_000)
-    rows = [LinearConstraint(cost, 0, budget), LinearConstraint(first, 4, np.inf),
-            LinearConstraint(big, 0, 2)]
+    rows = [LinearConstraint(cost, 0, budget), LinearConstraint(first, lim["min_creators"], np.inf),
+            LinearConstraint(big, 0, lim["max_big"])]
     for i in np.unique(owner):
         mine = np.flatnonzero(owner == i)
         row = np.zeros(len(value))
         row[mine] = cost[mine]
-        rows.append(LinearConstraint(row, 0, 0.35 * budget))
+        rows.append(LinearConstraint(row, 0, lim["max_share"] * budget))
         for a, b in zip(mine, mine[1:]):          # no 2nd post without the 1st
             order = np.zeros(len(value))
             order[b], order[a] = 1, -1

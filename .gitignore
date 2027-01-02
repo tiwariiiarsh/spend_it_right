@@ -1,27 +1,12 @@
-# Python environment
-.venv/
-__pycache__/
-*.py[cod]
-
-# Testing
-.pytest_cache/
-.coverage
-htmlcov/
-
-# Secrets
+# Environment variables and secrets
 .env
 .env.*
+!.env.example
 
-# Raw datasets - never push to GitHub
-data/raw/*.csv
-
-# Model artifacts
-models/
-artifacts/
-/data/
+# Python
 .venv/
 __pycache__/
-.pytest_cache/
-reports/*.jsonl
+*.pyc
 
-/models/
+# Jupyter
+.ipynb_checkpoints/

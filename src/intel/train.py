@@ -13,7 +13,7 @@ from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from features import HISTORY, POST, build          # noqa: E402
+from features import HISTORY, POST, build, plan_samples          # noqa: E402
 from metrics import bootstrap_gain, coverage, mae  # noqa: E402
 
 SEED = 42
@@ -104,7 +104,7 @@ def main():
     notes = []
     for name, cols, test_frames in [
         ("A: post model", HISTORY + POST + TEXT, [("", check), (", 3 posts only", check3)]),
-        ("B: plan model", HISTORY, [("", check)]),
+
     ]:
         models = fit(train_all, stop, cols)
         for suffix, frame in test_frames:
@@ -121,6 +121,18 @@ def main():
                     imp = pd.Series(models[0.5].feature_importance("gain"), index=cols)
                     top = ", ".join(imp.sort_values(ascending=False).head(8).index)
 
+    seen_posts = posts[posts.is_unseen == 0]
+    tune0 = posts[posts.split == "tune"].published_at.min().normalize()
+    w = lambda n: tune0 - pd.Timedelta(weeks=n)
+    first = min(posts.published_at.min().normalize() + pd.Timedelta(days=90), w(32))
+    first = max(first, w(104))   # at most two years of plan dates
+    weekly = lambda a, b: plan_samples(seen_posts, pd.date_range(a, b, freq="7D"))
+    fit_b, stop_b, cal_b = weekly(first, w(20)), weekly(w(16), w(12)), weekly(w(8), w(4))
+    models = fit(fit_b, stop_b, HISTORY)
+    p = predict(models, cal_b, HISTORY)
+    saved["B"] = {"models": models, "cols": HISTORY, "margin": margin(p, cal_b.y.to_numpy())}
+    notes.append(f"- B retrained on plan dates: error {mae(cal_b.y, p[:, 1]):.4f} vs usual "
+                 f"{mae(cal_b.y, 0):.4f} on {len(cal_b)} calibration rows before tuning")
     result = "\n".join(lines + [""] + notes + ["", f"Most useful features in model A: {top}", ""])
     Path("models").mkdir(exist_ok=True)
     joblib.dump(saved, "models/intel.joblib")

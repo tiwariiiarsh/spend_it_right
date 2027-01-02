@@ -53,7 +53,7 @@ def build(posts, max_history=None, min_age_days=7):
             rows.append({
                 "video_id": r.video_id, "channel_id": r.channel_id, "split": r.split,
                 "is_unseen": r.is_unseen, "published_at": r.published_at,
-                "title": str(r.title), "y": r.y, "usual_log": np.log1p(r.usual),
+                "title": f"{r.title} {r.tags if isinstance(getattr(r, 'tags', None), str) else ''}", "y": r.y, "usual_log": np.log1p(r.usual),
                 "target": logv[i] - anchor,
                 "n_hist": len(v), "anchor_log": anchor,
                 "std": logv[last10].std(),
@@ -68,10 +68,36 @@ def build(posts, max_history=None, min_age_days=7):
                 "days_since_post": (t[i] - recent_dates[-1]) / day,
                 "days_per_post": (t[i] - recent_dates[0]) / day / len(recent_dates),
                 "is_short": short[i], "duration_log": np.log1p(r.seconds),
-                "hour": r.published_at.hour, "weekday": r.published_at.day_of_week,
+                "hour": r.published_at.hour, "weekday": r.published_at.dayofweek,
                 "title_len": len(str(r.title)), "hashtags": str(r.title).count("#"),
                 "same_format": np.median(same) - anchor if len(same) else np.nan,
                 "n_same": len(same),
                 "title_similarity": len(titles[i] & past) / max(len(titles[i]), 1),
             })
     return pd.DataFrame(rows)
+
+
+def plan_frame(past, day):
+    """One row per creator, using only what is known on the plan date."""
+    dummy = past.groupby("channel_id").tail(1).copy()
+    old = past[past.published_at <= day - pd.Timedelta(days=7)]
+    usual = old.groupby("channel_id").views.apply(lambda v: v.tail(10).median())
+    dummy["usual"] = dummy.channel_id.map(usual)
+    dummy["published_at"], dummy["video_id"], dummy["y"], dummy["scorable"] = day, "~next", 0.0, 1
+    both = pd.concat([past.assign(scorable=0), dummy.dropna(subset=["usual"])], ignore_index=True)
+    return build(both).set_index("channel_id")
+
+
+def plan_samples(posts, days):
+    """Plan-date history paired with each post published in the next 28 days."""
+    out = []
+    for day in days:
+        x = plan_frame(posts[posts.published_at < day], day)
+        nxt = posts[(posts.published_at >= day) & (posts.published_at < day + pd.Timedelta(days=28))]
+        cols = list(dict.fromkeys(HISTORY + ["anchor_log", "usual_log"]))
+        m = nxt[["channel_id", "views"]].join(x[cols],
+                                              on="channel_id", how="inner")
+        m["target"] = np.log1p(m.views) - m.anchor_log
+        m["y"] = np.log1p(m.views) - m.usual_log
+        out.append(m)
+    return pd.concat(out, ignore_index=True)

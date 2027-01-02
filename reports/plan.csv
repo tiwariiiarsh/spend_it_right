@@ -1,12 +1,13 @@
 channel_id,channel_title,posts,amount,low_per_post,expected_per_post,high_per_post,chance_all_published,trust,reason,trend_share
-UCLGHEUaREx_FtNrqfJ8gXIA,Box Of Vengeance,1,300000,2613139,22439403,53388418,0.88,medium,recent titles differ from earlier ones,0.67
-UCX8pnu3DYUnx8qy8V_c6oHg,Techno Gamerz,1,300000,3245723,11601174,23858799,0.88,high,no unusual pattern,0.0
-UCC6m93pM38DgaKW7ht_JmHA,Dattrax,1,120000,143061,564057,1325069,0.88,high,no unusual pattern,0.0
-UCWXHukEkLPo6O1iS4KfleWA,DiamondLobby Reviews,3,120000,22241,263786,696227,0.75,high,no unusual pattern,0.0
-UC9FxglO3Kz_oAHbM-uSisqg,Samar Playz,1,40000,14386,228978,663004,0.88,medium,recent titles differ from earlier ones,0.0
-UCrom0EBdPndCyc7al_cXj3Q,Kimmy,1,40000,13731,179946,480644,0.88,high,no unusual pattern,0.12
-UCJcMPRNRB-WIW6_hSpacI4w,Tech NKX,3,36000,5499,70485,196624,0.88,high,no unusual pattern,0.0
-UC0rK1C20XbrCWut_oxgGN_A,TechCircuit,3,15000,539,19663,56253,0.88,high,no unusual pattern,0.06
-UCJXjRg3MvrIAXvSYuxlMtVw,Karimus,1,12000,6115,70900,176389,0.88,medium,views jumped without matching likes,0.0
-UCNofmMeLlEezbE5esd4wwFw,NOBBY BGMI,1,12000,14725,48498,96939,0.88,high,no unusual pattern,0.0
-UCZpSPpNqBJBhGMrCCjbhOrg,vgit,1,5000,4516,115676,351516,0.88,medium,views jumped without matching likes,0.0
+UCC6m93pM38DgaKW7ht_JmHA,Dattrax,1,120000,142218,656486,1490192,0.88,high,no unusual pattern,0.0
+UCIrnBx2VlSd4gS9z2KMUalg,Gaming Generation,1,120000,56177,598701,1532106,0.88,high,no unusual pattern,0.0
+UCrom0EBdPndCyc7al_cXj3Q,Kimmy,3,120000,11180,236449,667861,0.75,high,no unusual pattern,0.12
+UCWXHukEkLPo6O1iS4KfleWA,DiamondLobby Reviews,2,80000,14158,197977,547581,0.88,high,no unusual pattern,0.0
+UCTUo9c6xjN5N8EphEXo97wQ,Tech 6t7,1,40000,10020,413845,1152098,0.88,medium,views jumped without matching likes,0.0
+UCJcMPRNRB-WIW6_hSpacI4w,Tech NKX,3,36000,4900,77768,220734,0.88,high,no unusual pattern,0.0
+UCNofmMeLlEezbE5esd4wwFw,NOBBY BGMI,3,36000,10920,61321,157323,0.88,high,no unusual pattern,0.0
+UCJ6vYqWUPygHCJ9JRw6EClQ,Rounder's Tech,1,12000,4711,56094,152539,0.88,high,no unusual pattern,0.06
+UCJXjRg3MvrIAXvSYuxlMtVw,Karimus,1,12000,3666,84976,248474,0.88,medium,views jumped without matching likes,0.0
+UCSx6xDbLm9iuqwURmWIAZmg,Techy Prakash ,1,12000,10797,120190,321561,0.75,medium,long silence in posting,0.18
+UCZpSPpNqBJBhGMrCCjbhOrg,vgit,1,5000,1776,120355,372703,0.88,medium,views jumped without matching likes,0.0
+UCp9KJYg0viO_zUnjaIVpi0A,Ghost,1,5000,5441,21466,44525,0.88,high,no unusual pattern,0.0

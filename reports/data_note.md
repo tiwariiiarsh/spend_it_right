@@ -2,8 +2,8 @@
 
 ## Source
 - Platform: YouTube
-- Collection method: TO FILL (API name, how channels were chosen, filters used)
-- Licence / terms: TO FILL (terms that apply, mentor's answer on storage and derived metrics)
+- Collection method: TO FILL
+- Licence / terms: TO FILL
 - Collected on: 2026-12-27
 - Posts published: 2025-10-03 to 2026-12-27
 
